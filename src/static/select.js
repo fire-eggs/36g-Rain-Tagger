@@ -10,6 +10,12 @@ function toggleSelectC(imgc) {
     toggleSelect(img);
 }
 
+function commonSelectChange() {
+    const selection = [...selectedIds];
+    setInfoPaneImages(selection); // display a list of common tags for these images
+    updateSelCount();
+}
+
 function toggleSelect(img) {
     const id = img.dataset.id;
 
@@ -21,11 +27,16 @@ function toggleSelect(img) {
     } else {
       selectedIds.add(id);
     }
+    commonSelectChange();
+}
 
-    const selection = [...selectedIds];
-
-    setInfoPaneImages(selection); // display a list of common tags for these images
-    updateSelCount();
+function doToggleSelect(img) {
+    // Toggle select state for image already selected
+    let iid = img.dataset.id;
+    if (selectedIds.has(iid)) {
+        const dad = img.parentElement;
+        dad.classList.toggle('selected');
+    }
 }
 
 function updateSelect() {
@@ -35,12 +46,7 @@ function updateSelect() {
     });
 
     results_div.querySelectorAll('img').forEach( (img) => {
-        // TODO copy-pasta
-        let iid = img.dataset.id;
-        if (selectedIds.has(iid)) {
-            const dad = img.parentElement;
-            dad.classList.toggle('selected');
-        }
+        doToggleSelect(img);
     });
 
     results_div.querySelectorAll('input').forEach( (eye) => {
@@ -60,12 +66,7 @@ function deselectAll() {
 
     // queryBySelector not working because ids are numbers; scan images and find data-id values in selected list
     results_div.querySelectorAll('img').forEach( (img) => {
-        // TODO copy-pasta
-        let iid = img.dataset.id;
-        if (selectedIds.has(iid)) {
-            const dad = img.parentElement;
-            dad.classList.toggle('selected');
-        }
+        doToggleSelect(img);
     });
 
     clearAllSelection(); // NOTE: includes updateSelCount
@@ -73,7 +74,7 @@ function deselectAll() {
 
 function selectAll() {
     results_div.querySelectorAll('img').forEach( (img) => {
-        // TODO copy-pasta
+        
         let iid = img.dataset.id;
         if (!selectedIds.has(iid)) {
             const dad = img.parentElement;
@@ -81,10 +82,7 @@ function selectAll() {
             selectedIds.add(iid);
         }
     });
-    // TODO copy-pasta
-    const selection = [...selectedIds];
-    setInfoPaneImages(selection); // display a list of common tags for these images
-    updateSelCount();
+    commonSelectChange();
 }
 
 function updateSelCount() {
