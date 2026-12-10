@@ -346,7 +346,8 @@ class ImageDb(SqliteDb):
           
         offset = max(page - 1, 0) * per_page
         if (offset >= len(total_rows)):
-            offset = (int)(len(total_rows) / per_page) * per_page
+            return [], -1 # magic cookie: past last page
+            #offset = (int)(len(total_rows) / per_page) * per_page
 
         rows = self.run_query_tuple(f"select image_id from image order by image_id desc limit ? offset ?", params=(per_page,offset))
         if not rows:
@@ -383,7 +384,9 @@ class ImageDb(SqliteDb):
         
         offset = max(page - 1, 0) * per_page
         if (offset >= len(total_rows)):
-            offset = (int)(len(total_rows) / per_page) * per_page
+            # going past last page
+            #offset = (int)(len(total_rows) / per_page) * per_page
+            return [], -1 # magic cookie for /search_w_tags
 
         rows = self.run_query_tuple(f"""
             select image_tag.image_id

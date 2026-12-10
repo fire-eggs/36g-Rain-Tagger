@@ -120,6 +120,8 @@ def recent():
     page = clamp(request.args.get('page', type=int), 0, 0, 100_000_000)
     per_page = clamp(request.args.get('per_page', type=int), 25, 0, 1_000)
     results,tot_count = current_app.db.get_recent_images(page, per_page)
+    if tot_count == -1:  # move past last page
+        abort(400)
     return jsonify({
         'results': results,
         'tot_found': tot_count,
@@ -142,6 +144,9 @@ def search_w_tags():
     results,tot_count = current_app.db.get_images_by_tag_ids(tags, filters['f_tag'], filters['f_general'], filters['f_sensitive'], filters['f_explicit'], filters['f_questionable'], page, per_page) #if tags else [],0
     f1 = perf_counter() - i1
 
+    if tot_count == -1: # going past last page
+        abort(400)
+        
     image_count = current_app.db.get_image_count()
     return jsonify({
         'message': f'We searched the tags of {image_count:,} images in {f1:.3f}s and found {tot_count:,} results.',

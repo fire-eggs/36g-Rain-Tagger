@@ -98,7 +98,7 @@ function nextImage() {
         openLightbox(nextImg); 
     } else {
         observeForPageChange(0);
-        nextPage(); // TODO if trying to go past end of last page, gets a little confused
+        nextPage();
     }
 }
 
