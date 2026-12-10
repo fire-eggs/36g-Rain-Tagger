@@ -476,7 +476,9 @@ function prevPage() {
     if (current_page > 1) {
         current_page -= 1;
         doUpdate();
+        return true;
     }
+    return false;
 }
 
 function nextPage() {

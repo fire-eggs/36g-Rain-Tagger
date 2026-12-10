@@ -114,7 +114,9 @@ function prevImage() {
         openLightbox(prevImg); 
     } else {
         observeForPageChange(-1);
-        prevPage();
+        didit = prevPage();
+        // prevPage may not have actually changed the page, stop observing if so
+        if (!didit) { clearObserver(); }
     }
 }
 
