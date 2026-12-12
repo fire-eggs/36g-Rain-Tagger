@@ -31,14 +31,18 @@ function fontSizeForWeight(w) {
 
 function placeWord(el) {
   const maxAttempts = 3500;
+  //const cx = 0.65 * container.clientWidth; ///2;
+  //const cy = container.clientHeight/2;
   const cx = 0.65 * container.clientWidth; ///2;
-  const cy = container.clientHeight/2;
+  const cy = 0.65 * container.clientHeight;
 
   const parent = container.getBoundingClientRect();
 
   for (let i=0;i<maxAttempts;i++){
     const angle = i*0.4;
-    const radius = 1 + i*0.09;
+    //const radius = 1 + i*0.09;
+    //const radius = 1 + i*0.15;
+    const radius = 1 + i*0.2;
     el.style.left = cx + radius*Math.cos(angle) + "px";
     el.style.top  = cy + radius*Math.sin(angle) + "px";
 
@@ -121,6 +125,7 @@ function renderCloud(words, selExpOption, selTypeOption){
       el.addEventListener("click", () => tagClick( result[0], result[1] ));
       //el.onclick = () => tagClick("${result[0]}", "${result[1]}"); }; //alert(`Clicked: ${result[0]} ${result[1]}`);
       container.appendChild(el);
+      
       if(!placeWord(el)) {
         el.remove();
         //console.log(`fail: ${result[0]}`);
