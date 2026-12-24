@@ -14,6 +14,7 @@ edit_tag_magic.addEventListener('change', () => updateTable());
 
 tagE_clear.addEventListener('click', () => clearAllTagEdit());
 
+let all_tags = new Map();
 let edit_tag_array = [];
 
 function clearAllTagEdit() {
@@ -27,9 +28,19 @@ function clearAllTagEdit() {
     addCreateRow(1);
 }
 
+async function fetchAllTags() {
+    const response = await fetch('/tags');
+    const tags = await response.json();
+    all_tags = new Map(tags.map(tag => [tag[0], { 0: tag[0], 1: tag[1], 2: tag[2], 3: tag[3] }]));
+    
+    rt = Array.from(all_tags.values()).filter((tag)=>tag[1].includes("rachel_"));
+    console.log(`fAT: ${rt.map((tag)=>tag[1])}`)    
+}
+
 function performEditTag() {
 
-    clearAll();
+	fetchAllTags();
+	clearAll();
     mgr.classList.add('active');
     clearAllTagEdit();
 }
@@ -201,6 +212,7 @@ async function onTagSave(tag_id, row) {
 
     // Update the master tag list
     fetchAllTags();
+    renderEditTags();
 }
 
 async function onTagDelete(tag_id, row) {

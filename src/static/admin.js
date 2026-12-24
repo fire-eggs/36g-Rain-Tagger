@@ -2,7 +2,6 @@
 
 const results_div = document.getElementById('results');
 
-let all_tags = new Map();
 let selected_general_tags = [];
 let selected_character_tags = [];
 
@@ -46,12 +45,6 @@ function setInfoPaneImages(selection) {
     if (inf) inf.innerHTML = '';
     const p2 = document.getElementById('detail_panel2');
     if (p2) p2.innerHTML = '<h4>Details only available on main page</h4>';
-}
-
-async function fetchAllTags() {
-    const response = await fetch('/tags');
-    const tags = await response.json();
-    all_tags = new Map(tags.map(tag => [tag[0], { 0: tag[0], 1: tag[1], 2: tag[2], 3: tag[3] }]));
 }
 
 function generateTagPill(text, tag_id, tagtype, letter="x") {
@@ -126,4 +119,3 @@ document.getElementById('dupl_button2').addEventListener('click', () => performR
 document.getElementById('remove_del_btn').addEventListener('click', () => performRemoveDeleted());
 document.getElementById('tagEdit_btn').addEventListener('click', () => performEditTag());
 
-fetchAllTags();
