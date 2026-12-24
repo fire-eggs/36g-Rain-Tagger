@@ -833,6 +833,7 @@ class ImageDb(SqliteDb):
             # TODO setting tag_count to 1 because otherwise tag doesn't appear in GUI [see get_tags]. Need to reconsider?
             sql = f'insert into tag (tag_id, tag_name, tag_type_id, tag_count) values ({tagid}, "{tag_name}", {ttid}, 1)'
             self._run_query(sql)
+            self.save()
         else:
             self._run_query(f"update tag set tag_name='{tag_name}', tag_type_id={ttid} where tag_id={tag_id}")
             self._run_query(f"update mra_tags set tag_name='{tag_name}' where tag_id={tag_id}")
