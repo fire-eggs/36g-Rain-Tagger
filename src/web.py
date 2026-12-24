@@ -302,10 +302,7 @@ def get_all_tags():
 
 @bp.get('/tags')
 def tags():
-    @lru_cache
-    def _tags():
-        return jsonify(current_app.db.get_tags())
-    return _tags()
+    return jsonify(current_app.db.get_tags())
 
 @bp.errorhandler(NotFound)
 def file_not_found(e):
