@@ -5,9 +5,10 @@ import logging
 from functools import lru_cache
 from time import perf_counter
 import subprocess
-import exiftool
 import base64
 import pickle
+import threading
+import queue
 
 from flask import (
     Blueprint,
@@ -19,27 +20,27 @@ from flask import (
     request,
     send_file,
     Response,
-    session,
+    #session,
 )
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 from werkzeug.exceptions import (
     BadRequest,
-    Forbidden,
+    #Forbidden,
     NotFound,
-    UnsupportedMediaType
+    #UnsupportedMediaType
 )
-from werkzeug.security import safe_join
+#from werkzeug.security import safe_join
 
-from configs import configs
+import exiftool
 from db_flask import FlaskImageDb
 from tagger import Tagger
 from utils import clamp, get_sha256_from_bytesio, make_path
 
 if configs.allow_file_upload_search:
     from processor import process_images_from_imgs
-import threading
-import queue
+from configs import configs
+
 
 progress_queue = queue.Queue()
 
@@ -82,7 +83,7 @@ def app_process_images_from_path(img_path: str, page: int, per_page: int) -> dic
         f'Processing your image took {f1:.3f}s.',
         f'We searched the tags of {image_count:,} images in {f2:.3f}s and found {tot_count:,} results.',
         '',
-        f'Here are the tags for your uploaded image:',
+        'Here are the tags for your uploaded image:',
         '',
         f'Rating: {rating_tags}',
         f'Character: {char_tags}',
@@ -146,7 +147,7 @@ def search_w_tags():
 
     if tot_count == -1: # going past last page
         abort(400)
-        
+
     image_count = current_app.db.get_image_count()
     return jsonify({
         'message': f'We searched the tags of {image_count:,} images in {f1:.3f}s and found {tot_count:,} results.',
@@ -259,13 +260,13 @@ def applyTagChanges():
 
     blah = current_app.db.get_common_tags(image_ids,0,0.0)
     old_tag_ids = [row["tag_id"] for row in blah]
-    
+
     #print(f"ATC old_tag_ids: {old_tag_ids}")
     #print(f"ATC new_tag_ids: {tag_ids}")
-    
+
     tags_to_delete = list(set(old_tag_ids) - set(tag_ids))
     #print(f'ATC tags to delete: {tags_to_delete}')
-    
+
     if len(tags_to_delete) > 0:
         current_app.db.delete_tags(image_ids, tags_to_delete)
 
@@ -273,7 +274,7 @@ def applyTagChanges():
     #print(f'ATC tags to add: {tags_to_add}')
 
     if len(tags_to_add) > 0:
-        #newdb = FlaskImageDb(configs.db_path, sql_echo=configs.sql_echo)        
+        #newdb = FlaskImageDb(configs.db_path, sql_echo=configs.sql_echo)
         current_app.db.add_tags(image_ids, tags_to_add)
         #newdb.close()
 
@@ -285,7 +286,7 @@ def applyTagChanges():
 @bp.route('/api/getMRAtags', methods=["GET"])
 def getMRAtags():
     results = current_app.db.get_mra_tags()
-    return jsonify(results)        
+    return jsonify(results)
 
 @bp.route('/api/removeImage', methods=["GET"])
 def removeImage():
@@ -301,12 +302,12 @@ def get_all_tags():
     return jsonify([{'tag_id': tag[0], 'tag_name': tag[1], 'tag_type_name': tag[2]} for tag in tags])
 
 @bp.get('/tags')
-def tags():
+def gettags():
     return jsonify(current_app.db.get_tags())
 
 @bp.errorhandler(NotFound)
 def file_not_found(e):
-  return jsonify(error=str(e)), 404
+    return jsonify(error=str(e)), 404
 
 @bp.route('/serve')
 def serve():
@@ -338,49 +339,49 @@ def dupl_images():
 def auto_del_dupl_task(dupls):
     with flask_app.app_context():
         newdupls = []
-        index = 0
+        dex = 0
         maxcount = len(dupls)
-        while index < maxcount:
-            
-            file1ok = os.path.isfile(dupls[index]["image_path"])
-            file2ok = os.path.isfile(dupls[index+1]["image_path"])
-            if dupls[index]["tags"] == dupls[index+1]["tags"]:
-                todelete = dupls[index]["image_id"] if file2ok else dupls[index+1]["image_id"]
+        while dex < maxcount:
+
+            #file1ok = os.path.isfile(dupls[dex]["image_path"])
+            file2ok = os.path.isfile(dupls[dex+1]["image_path"])
+            if dupls[dex]["tags"] == dupls[dex+1]["tags"]:
+                todelete = dupls[dex]["image_id"] if file2ok else dupls[dex+1]["image_id"]
                 current_app.db.remove_image(todelete)
             else:
                 # TODO unnecessary?
-                newdupls.append(dupls[index])
-                newdupls.append(dupls[index+1])
-                
-            index += 2
+                newdupls.append(dupls[dex])
+                newdupls.append(dupls[dex+1])
 
-            if (index % 50 == 0):            
-                progress = int((index / maxcount) * 100)
+            dex += 2
+
+            if dex % 50 == 0:
+                progress = int((dex / maxcount) * 100)
                 progress_queue.put(progress)
-            
-            if index < len(dupls) and dupls[index]["sha256"] == dupls[index-1]["sha256"]:
+
+            if dex < len(dupls) and dupls[dex]["sha256"] == dupls[dex-1]["sha256"]:
                 print("dupl_images_auto_delete: More than two duplications encountered, punting")
                 progress_queue.put("DONE")
                 return
-                
+
     progress_queue.put("DONE")
-    
-    
+
+
 @bp.route('/dupl_images_auto_del')
 def dupl_images_auto_delete():
-    # Reconcile moved images. 
+    # Reconcile moved images.
     # Find all "duplicate" images [based on equal sha256 values]. Go through those duplicates,
     # determine which ones have been deleted from the file system, and if the tags for each
     # image in the pair match completely, remove missing files from the database.
-    
+
     # NOTE: essentially requires sha256 values to have been calculated by the tagger.
-    
+
     # TODO: because this queries the file system, can take a while, needs progress bar
     # TODO: currently assumes only pairs of duplicates, will behave badly if more than 2 matches occur
 
     dupls = current_app.db.get_sha_dupls()
 
-    thread = threading.Thread(target=auto_del_dupl_task, args=([dupls]))
+    thread = threading.Thread(target=auto_del_dupl_task, args=[dupls])
     thread.start()
     return jsonify({"status": "started"})
 
@@ -388,7 +389,7 @@ def dupl_images_auto_delete():
 def keep_tags():
     src = request.args.get('from')
     dst = request.args.get('to')
-    current_app.db.keep_tags(src, dst)    
+    current_app.db.keep_tags(src, dst)
     return jsonify("")
 
 def remove_deleted_task():
@@ -399,7 +400,7 @@ def remove_deleted_task():
         rp = configs.root_path
         i = 0
         batch = []
-        sql = "update image set mark = 1 where directory_id = ? and filename=?"
+        #sql = "update image set mark = 1 where directory_id = ? and filename=?"
         for currdir, _, files in os.walk(rp):
             dirid = current_app.db.mark_dir(currdir)
             if len(dirid) < 1:
@@ -420,10 +421,10 @@ def remove_deleted_task():
         if batch:
             current_app.db.mark_fileB(batch)
             #current_app.db.run_query_many(sql_string, params=batch, commit=True)
-        
+
         current_app.db.del_unmarked()
     progress_queue.put("DONE")
-    
+
 @bp.route('/remove_deleted', methods=["POST"])
 def remove_deleted():
     thread = threading.Thread(target=remove_deleted_task)
@@ -431,7 +432,7 @@ def remove_deleted():
     return jsonify({"status": "started"})
 
 @bp.route('/progress')
-def progress():
+def progress_func():
     def event_stream():
         while True:
             msg = progress_queue.get()
@@ -463,10 +464,10 @@ def delImage():
     image_id = request.args.get('p')
     file_path = getPathForImageId(image_id)
     if file_path is None or not os.path.isfile(file_path):
-        abort(410);
+        abort(410)
     rmres = subprocess.run(["rm", "-f", file_path])
-    if (rmres.returncode != 0):
-        abort(423);
+    if rmres.returncode != 0:
+        abort(423)
     current_app.db.remove_image(image_id)
     return jsonify("")
 
@@ -476,20 +477,20 @@ def edit_tag():
     tag_name = request.args.get('name')
     tag_class = request.args.get('class')
     try:
-      current_app.db.edit_tag(tag_id, tag_name, tag_class)
+        current_app.db.edit_tag(tag_id, tag_name, tag_class)
     except ValueError as eve:
-      return jsonify({"message":str(eve)}), 400
+        return jsonify({"message":str(eve)}), 400
     return jsonify("")
 
 @bp.route('/api/removeTag')
 def remove_tag():
     tag_id = request.args.get('tag_id')
     try:
-      current_app.db.remove_tag(tag_id)
+        current_app.db.remove_tag(tag_id)
     except sqlite3.OperationalError as e:
-        print(f"edit_tag: opError |{str(e)}| for {tag_id},{tag_name}, {tag_class}")
+        print(f"edit_tag: opError |{str(e)}| for {tag_id}") #TODO ,{tag_name}, {tag_class}")
     return jsonify("")
-    
+
 @bp.route('/api/get_meta')
 def getMetadata():
     image_id = request.args.get('p')
@@ -516,15 +517,15 @@ def random_search_w_tags():
     if len(randstateEnc) != 0:
         decoded_state_bytes = base64.b64decode(randstateEnc)
         restored_state = pickle.loads(decoded_state_bytes)
-    
+
     i1 = perf_counter()
     results,tot_count,randstate = current_app.db.get_random_images_by_tag_ids(restored_state, tags,
-            filters['f_tag'], filters['f_general'], filters['f_sensitive'], filters['f_explicit'], filters['f_questionable'], 
-            page, per_page) 
+            filters['f_tag'], filters['f_general'], filters['f_sensitive'], filters['f_explicit'], filters['f_questionable'],
+            page, per_page)
     f1 = perf_counter() - i1
 
     state_bytes = pickle.dumps(randstate)
-    encoded_state = base64.b64encode(state_bytes)    
+    encoded_state = base64.b64encode(state_bytes)
     randstateRet = encoded_state.decode('utf-8')
 
     image_count = current_app.db.get_image_count()
@@ -535,7 +536,7 @@ def random_search_w_tags():
         'randstate': randstateRet
     })
 
-#===================================================================================    
+#===================================================================================
 print('flask_app, starting')
 
 flask_app = Flask(__name__)

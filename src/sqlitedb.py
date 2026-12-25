@@ -87,4 +87,3 @@ class SqliteDb:
             self.conn.commit()
 
         return results
-
